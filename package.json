@@ -1,0 +1,43 @@
+{
+  "name": "ds-crit-mcp",
+  "version": "0.1.0",
+  "description": "An MCP server that critiques Figma designs against your design system. Flags drift (unbound colors, off-scale spacing/radius, raw typography, detached instances) and wrong-component-for-the-job, citing the rule. Review only; never generates.",
+  "type": "module",
+  "bin": {
+    "ds-crit-mcp": "src/mcp/server.mjs"
+  },
+  "scripts": {
+    "mcp": "node src/mcp/server.mjs",
+    "http": "node src/http/server.mjs",
+    "test": "node test/mcp.test.mjs",
+    "report": "node scripts/report.mjs"
+  },
+  "files": [
+    "src",
+    "rulebook.json",
+    "rulebook.schema.ts",
+    "scripts/report.mjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "figma",
+    "design-system",
+    "design-tokens",
+    "lint",
+    "drift",
+    "claude",
+    "cursor"
+  ],
+  "license": "MIT",
+  "author": "Chuck Job",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chuckjob/ds-crit-mcp.git"
+  }
+}

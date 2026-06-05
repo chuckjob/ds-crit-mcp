@@ -1,0 +1,243 @@
+{
+  "version": "0.1.0",
+  "validTokenRefs": [],
+  "publishedTextStyles": [],
+  "componentRegistry": [],
+  "registryComplete": false,
+  "_help": "Make this yours: add your design system's token names to validTokenRefs, and your library components to componentRegistry ({key, name}). Set registryComplete:true only once componentRegistry covers EVERY library component. Tune the scales in src/engine/lint.mjs (SPACING_PX, RADIUS_PX) to your system. See README.",
+  "deterministicChecks": [
+    {
+      "id": "token/unbound-fill",
+      "title": "Unbound fill color",
+      "category": "token", "severity": "warn", "audience": "both", "fixability": "assisted",
+      "rule": "Every solid fill should be a bound color token, not a raw hex value.",
+      "message": "Fill {hex} on \"{nodeName}\" is a raw value.",
+      "inspects": ["fills", "boundVariables.fills"],
+      "fix": { "action": "bind-token" },
+      "citation": { "source": "Design tokens — bind every fill to a color token." }
+    },
+    {
+      "id": "token/unbound-stroke",
+      "title": "Unbound stroke color",
+      "category": "token", "severity": "warn", "audience": "both", "fixability": "assisted",
+      "rule": "Audit strokes as well as fills; stroke colors should bind to tokens (a fill-only sweep misses hairlines).",
+      "message": "Stroke {hex} on \"{nodeName}\" is unbound.",
+      "inspects": ["strokes", "boundVariables.strokes"],
+      "fix": { "action": "bind-token" },
+      "citation": { "source": "Design tokens — audit fills AND strokes." }
+    },
+    {
+      "id": "token/raw-typography",
+      "title": "Raw type instead of a published text style",
+      "category": "token", "severity": "warn", "audience": "designer", "fixability": "assisted",
+      "rule": "Apply a published text style; don't author per-layer size/weight/line-height.",
+      "message": "\"{nodeName}\" uses raw type ({size}px); apply a published text style.",
+      "inspects": ["textStyleId", "fontSize"],
+      "fix": { "action": "apply-text-style" },
+      "citation": { "source": "Typography — use named text styles, not ad-hoc type." }
+    },
+    {
+      "id": "token/off-scale-spacing",
+      "title": "Off-scale spacing value",
+      "category": "token", "severity": "info", "audience": "designer", "fixability": "assisted",
+      "rule": "Padding and gap should come from the spacing scale; if a value falls between two stops, pick the closer one.",
+      "message": "{prop} {value}px on \"{nodeName}\" is off-scale; nearest is {nearest}px.",
+      "inspects": ["paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "itemSpacing"],
+      "fix": { "action": "snap-to-scale" },
+      "citation": { "source": "Spacing scale — use defined stops." }
+    },
+    {
+      "id": "token/off-scale-radius",
+      "title": "Off-scale corner radius",
+      "category": "token", "severity": "info", "audience": "designer", "fixability": "assisted",
+      "rule": "Corner radius should come from the radius scale (fully-rounded pill/circle radii are exempt).",
+      "message": "Radius {value}px on \"{nodeName}\" is off-scale; nearest is {nearest}px.",
+      "inspects": ["cornerRadius"],
+      "fix": { "action": "snap-to-scale" },
+      "citation": { "source": "Radius scale — use defined stops." }
+    },
+    {
+      "id": "identity/detached-instance",
+      "title": "Detached from its library component",
+      "category": "identity", "severity": "error", "audience": "both", "fixability": "assisted",
+      "rule": "A layer that visually matches a library component but is a raw frame/group has been detached — the most common drift source.",
+      "message": "\"{nodeName}\" looks like {likelyComponent} but is a {nodeType}, not an instance.",
+      "inspects": ["type", "mainComponent"],
+      "fix": { "action": "swap-to-instance" },
+      "citation": { "source": "Detached look-alikes don't inherit component updates." }
+    },
+    {
+      "id": "identity/non-library-component",
+      "title": "Instance of a non-library component",
+      "category": "identity", "severity": "warn", "audience": "both", "fixability": "advisory",
+      "rule": "Instances should resolve to a published component in your library (mainComponent.key in componentRegistry). Gated behind registryComplete.",
+      "message": "\"{nodeName}\" is an instance of {mainComponentName}, which is not in the component library.",
+      "inspects": ["mainComponent.key"],
+      "citation": { "source": "Use published library components, not one-offs." }
+    }
+  ],
+  "guards": [
+    {
+      "id": "guard/component-set-chrome",
+      "reason": "Dashed COMPONENT_SET borders are Figma editor chrome (the purple #7b61ff/#9747ff), not design strokes.",
+      "match": { "kind": "strokeDashed", "colors": ["#7b61ff", "#9747ff"] },
+      "checks": ["token/unbound-stroke"]
+    },
+    {
+      "id": "guard/decorative-art-example",
+      "reason": "EXAMPLE: exempt intentional decorative fills (illustrations, brand art) from the unbound-fill check. Replace these hex values with your own, or delete this guard.",
+      "match": { "kind": "fillColor", "colors": ["#cfcbdc", "#e9dcbb"] },
+      "checks": ["token/unbound-fill"]
+    },
+    {
+      "id": "guard/skip-pages-example",
+      "reason": "EXAMPLE: skip pages you don't audit (e.g. charts rendered by a chart lib, marketing pages). Rename to your pages, or delete.",
+      "match": { "kind": "pageName", "names": ["Charts"] }
+    }
+  ],
+  "componentChoiceRules": [
+    {
+      "id": "choice/tabs-vs-togglebutton",
+      "smell": "Tabs used to pick one of N mutually-exclusive options that do NOT switch a view or panel.",
+      "suspect": "Tabs",
+      "recommended": "ToggleButtonGroup (exclusive)",
+      "guidance": "Tabs switch between views/panels. For choosing one mutually-exclusive option in place (a segmented selector), use an exclusive ToggleButtonGroup.",
+      "antiPattern": "Don't fold a segmented selector into Tabs.",
+      "severity": "warn", "audience": "designer", "confidence": "high",
+      "citation": { "source": "Tabs switch views; ToggleButtonGroup selects a value." }
+    },
+    {
+      "id": "choice/select-family",
+      "smell": "A plain Select holding a long option list, or a hand-built search-in-dropdown.",
+      "suspect": "Select",
+      "recommended": "SearchableSelect / Combobox / Menu",
+      "guidance": "By cardinality: up to ~25 known options = Select (closed list). Up to ~100 single-select = Combobox (typeahead filter). Unbounded/async or multi-select = SearchableSelect. Menu = actions/commands, not value selection.",
+      "antiPattern": "Don't hand-build search or multi-select onto a plain Select.",
+      "severity": "info", "audience": "designer", "confidence": "medium",
+      "citation": { "source": "Pick the selection control by option cardinality." }
+    },
+    {
+      "id": "choice/chip-vs-badge",
+      "smell": "A Chip used purely as a non-interactive status or count indicator.",
+      "suspect": "Chip",
+      "recommended": "Badge",
+      "guidance": "Chip = interactive, dismissible, or an input token (has delete/click affordances). Badge = passive status/count label. If it is never clicked or dismissed, it's a Badge.",
+      "antiPattern": "Don't use a Chip for a static status dot or label.",
+      "severity": "info", "audience": "designer", "confidence": "medium",
+      "citation": { "source": "Chip is interactive; Badge is passive." }
+    },
+    {
+      "id": "choice/variant-set-vs-slots",
+      "smell": "A divergent composite (complex dropdown, dialog, grid) shipped as a single giant variant component-set.",
+      "suspect": "Variant component-set",
+      "recommended": "Slot components + documented recipes",
+      "guidance": "If multiple teams would compose it differently, ship composable slot components plus documented recipes, not one variant set. Variants only for genuinely converged components.",
+      "antiPattern": "Don't canonicalize one team's composition as the official variant set.",
+      "severity": "warn", "audience": "both", "confidence": "medium",
+      "citation": { "source": "Slots + recipes for divergent composites; variants for converged ones." }
+    },
+    {
+      "id": "choice/button-vs-iconbutton",
+      "smell": "An icon-only affordance built as a Button with an icon and no text label.",
+      "suspect": "Button (icon-only)",
+      "recommended": "IconButton",
+      "guidance": "Icon-only actions use IconButton, which requires an aria-label (WCAG 1.1.1 / 4.1.2). An unlabeled icon Button has no accessible name.",
+      "antiPattern": "Don't strip the label off a Button; use IconButton with an aria-label.",
+      "severity": "warn", "audience": "designer", "confidence": "high",
+      "citation": { "source": "Icon-only actions need an accessible name (IconButton)." }
+    },
+    {
+      "id": "choice/link-vs-button",
+      "smell": "A Button used to navigate to a URL/route, or a Link used to trigger a non-navigation action.",
+      "suspect": "Button for navigation",
+      "recommended": "Link",
+      "guidance": "Link owns navigation (URLs/routes); Button owns actions (state changes, submits). Match the semantic to the behavior.",
+      "antiPattern": "Don't use a Button for navigation, or a Link for an action.",
+      "severity": "info", "audience": "designer", "confidence": "high",
+      "citation": { "source": "Link = navigation; Button = action." }
+    },
+    {
+      "id": "choice/dialog-vs-drawer",
+      "smell": "An edge-anchored or persistent panel built as a centered Dialog (or a centered confirmation built as a Drawer).",
+      "suspect": "Dialog for a side panel",
+      "recommended": "Drawer",
+      "guidance": "Dialog = centered modal for a focused task or confirmation (blocks with a scrim). Drawer = edge-anchored panel for secondary tasks or details.",
+      "antiPattern": "Don't center a Dialog to act as a side panel.",
+      "severity": "info", "audience": "designer", "confidence": "medium",
+      "citation": { "source": "Dialog is centered/modal; Drawer is edge-anchored." }
+    },
+    {
+      "id": "choice/menu-vs-select",
+      "smell": "A Menu used to pick a form value, or a Select used for an action/navigation list.",
+      "suspect": "Menu for value selection",
+      "recommended": "Select / Combobox",
+      "guidance": "Menu = actions and commands and does not commit a value. Select/Combobox = form inputs that commit a chosen value.",
+      "antiPattern": "Don't use a Menu as a form value picker.",
+      "severity": "info", "audience": "designer", "confidence": "medium",
+      "citation": { "source": "Menu = commands; Select/Combobox = values." }
+    },
+    {
+      "id": "choice/alert-vs-banner",
+      "smell": "A persistent page-level announcement built as an Alert, or transient contextual feedback built as a Banner.",
+      "suspect": "Alert for a page-level announcement",
+      "recommended": "Banner",
+      "guidance": "Alert = contextual feedback inside a container (validation, success/error after an action). Banner = persistent page-level announcement (maintenance, launch). Field-level guidance is helper text.",
+      "antiPattern": "Don't use an Alert for a persistent page-level message.",
+      "severity": "info", "audience": "designer", "confidence": "medium",
+      "citation": { "source": "Alert = contextual; Banner = persistent page-level." }
+    },
+    {
+      "id": "choice/checkbox-vs-radio",
+      "smell": "A group of Checkboxes where only one may be selected, or Radios used for multi-select.",
+      "suspect": "Checkbox group for single-select",
+      "recommended": "Radio group",
+      "guidance": "Radio = exactly one from a mutually-exclusive set. Checkbox = any/none (multi-select) or a single yes/no. For an instant on/off setting, use a Toggle.",
+      "antiPattern": "Don't enforce single-select with Checkboxes, or multi-select with Radios.",
+      "severity": "info", "audience": "designer", "confidence": "medium",
+      "citation": { "source": "Radio = one-of; Checkbox = any-of." }
+    },
+    {
+      "id": "choice/accordion-vs-tabs",
+      "smell": "Tabs used where users need several sections open at once, or an Accordion used to switch between mutually-exclusive views.",
+      "suspect": "Tabs for independent expandable sections",
+      "recommended": "Accordion",
+      "guidance": "Tabs = switch between mutually-exclusive views (one panel visible). Accordion = progressive disclosure of independent sections, optionally several expanded.",
+      "antiPattern": "Don't use Tabs when sections should expand independently.",
+      "severity": "info", "audience": "designer", "confidence": "medium",
+      "citation": { "source": "Tabs = one view at a time; Accordion = independent sections." }
+    }
+  ],
+  "workflowRules": [],
+  "componentCatalog": [
+    { "name": "Button", "use": "Primary actions and form submits.", "aliases": ["action", "submit", "cta", "primary", "click"] },
+    { "name": "IconButton", "use": "Compact icon-only action (toolbar or row action).", "aliases": ["icon", "toolbar", "compact action", "row action", "icon only"] },
+    { "name": "Link", "use": "Navigation or an inline text action.", "aliases": ["link", "navigate", "href", "anchor", "go to", "url", "route"] },
+    { "name": "TextField", "use": "Single-line text input.", "aliases": ["input", "text", "field", "form", "entry", "type"] },
+    { "name": "Checkbox", "use": "Multi-select boolean choices.", "aliases": ["checkbox", "multi-select", "multiselect", "boolean", "options", "tick"] },
+    { "name": "Radio", "use": "One choice from a small fixed set.", "aliases": ["radio", "single choice", "mutually exclusive", "pick one"] },
+    { "name": "Toggle", "use": "On/off switch for a single setting.", "aliases": ["toggle", "switch", "on off", "setting", "enable"] },
+    { "name": "ToggleButtonGroup", "use": "Segmented selector: pick one (or more) mutually-exclusive options in place, without switching views.", "aliases": ["segmented", "segmented control", "toggle button", "pick one", "exclusive", "selector"] },
+    { "name": "Select", "use": "Choose from a short fixed list (dropdown).", "aliases": ["select", "dropdown", "picker", "choose", "list"] },
+    { "name": "SearchableSelect", "use": "Long list with search and optional multi-select.", "aliases": ["searchable", "search", "multiselect", "multi-select", "long list", "filter", "typeahead dropdown"] },
+    { "name": "Combobox", "use": "Single free-text entry with suggestions/autocomplete.", "aliases": ["combobox", "autocomplete", "typeahead", "suggest", "free text"] },
+    { "name": "Menu", "use": "A list of actions or commands (not value selection).", "aliases": ["menu", "actions", "commands", "context menu", "kebab", "overflow", "more"] },
+    { "name": "Chip", "use": "Interactive token, filter, or dismissible tag.", "aliases": ["chip", "tag", "filter", "token", "dismissible", "removable", "pill"] },
+    { "name": "Badge", "use": "Passive status or count indicator.", "aliases": ["badge", "status", "count", "indicator", "label", "dot", "notification count"] },
+    { "name": "Avatar", "use": "User or entity identity (image or initials).", "aliases": ["avatar", "profile", "user", "identity", "photo", "initials"] },
+    { "name": "Tooltip", "use": "A hover hint for an element.", "aliases": ["tooltip", "hint", "hover", "help text"] },
+    { "name": "Tabs", "use": "Switch between views or panels.", "aliases": ["tabs", "views", "panels", "sections", "switch view"] },
+    { "name": "Card", "use": "Container grouping related content.", "aliases": ["card", "container", "panel", "surface", "group", "tile"] },
+    { "name": "Dialog", "use": "Modal for a focused task or confirmation.", "aliases": ["dialog", "modal", "popup", "confirm", "overlay"] },
+    { "name": "Drawer", "use": "Edge-anchored side panel for secondary tasks or details.", "aliases": ["drawer", "side panel", "slideout", "sidesheet", "panel"] },
+    { "name": "Accordion", "use": "Collapsible independent sections to manage density.", "aliases": ["accordion", "collapse", "expand", "disclosure", "expander"] },
+    { "name": "Pagination", "use": "Navigate paged results.", "aliases": ["pagination", "pages", "paging", "next previous", "page numbers"] },
+    { "name": "Breadcrumbs", "use": "Show hierarchy or location path.", "aliases": ["breadcrumb", "path", "hierarchy", "location", "trail"] },
+    { "name": "ListItem", "use": "Rows in a list, static or actionable.", "aliases": ["list", "row", "item", "list item", "menu row"] },
+    { "name": "EmptyState", "use": "Placeholder when there is no content.", "aliases": ["empty", "no data", "placeholder", "zero state", "nothing here"] },
+    { "name": "LoadingIndicator", "use": "Show progress or a loading state.", "aliases": ["loading", "spinner", "progress", "skeleton", "busy"] },
+    { "name": "Divider", "use": "Visual separator between content.", "aliases": ["divider", "separator", "rule", "line", "hr"] },
+    { "name": "Alert", "use": "Contextual inline message: info, success, warning, or error.", "aliases": ["alert", "notification", "message", "warning", "error", "info"] },
+    { "name": "Banner", "use": "Persistent page-level announcement.", "aliases": ["banner", "announcement", "page level", "maintenance"] },
+    { "name": "DataTable", "use": "Tabular data display.", "aliases": ["table", "grid", "data table", "datagrid", "rows columns", "spreadsheet"] }
+  ]
+}
